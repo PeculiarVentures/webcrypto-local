@@ -4,7 +4,10 @@ on: [push]
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-26.04
+    env:
+      # token dir the runner user can write; default /var/lib/softhsm is root-owned
+      SOFTHSM2_CONF: ${{ github.workspace }}/../softhsm2.conf
 
     strategy:
       matrix:
@@ -13,7 +16,10 @@ jobs:
     steps:
       - name: Setup Soft HSM
         run: |
-          brew install softhsm
+          sudo apt-get update
+          sudo apt-get install -y softhsm2 libpcsclite1 libpcsclite-dev
+          mkdir -p "$RUNNER_TEMP/softhsm-tokens"
+          echo "directories.tokendir = $RUNNER_TEMP/softhsm-tokens" > "$SOFTHSM2_CONF"
           softhsm2-util --init-token --so-pin "12345" --pin "12345" --slot 0 --label "My slot 0"
 
       - uses: actions/checkout@v6
@@ -33,10 +39,7 @@ jobs:
       - name: Run test with coverage
         run: npm run coverage
         env:
-          SOFT_HSM_LIBRARY: /opt/homebrew/Cellar/softhsm/2.7.0/lib/softhsm/libsofthsm2.so
-
-      - name: Trust Coveralls Homebrew tap
-        run: brew trust coverallsapp/coveralls
+          SOFT_HSM_LIBRARY: /usr/lib/softhsm/libsofthsm2.so
 
       - name: Coveralls
         uses: coverallsapp/github-action@v2
